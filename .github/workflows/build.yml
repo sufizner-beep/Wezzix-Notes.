@@ -1,39 +1,30 @@
-name: Build Wezzix Notes APK
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Unpack project
+        run: |
+          zip=$(ls -t -- *.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$zip" ]; then unzip -o "$zip" -x '.github/*'; fi
+          if [ ! -f settings.gradle.kts ] || [ ! -f gradlew ]; then
+            echo "::error::Проект не найден. Загрузите Wezzix-Notes.zip в корень репозитория."
+            ls -la
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Build APK
+      - uses: android-actions/setup-android@v3
+      - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Rename APK
-        run: |
-          mv app/build/outputs/apk/debug/app-debug.apk \
-          app/build/outputs/apk/debug/Wezzix-Notes.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Wezzix-Notes.apk
+      - uses: actions/upload-artifact@v4
         with:
           name: Wezzix-Notes
-          path: app/build/outputs/apk/debug/Wezzix-Notes.apk
+          path: Wezzix-Notes.apk
